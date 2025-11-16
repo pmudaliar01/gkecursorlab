@@ -1,0 +1,185 @@
+name: GKE Feature Tests
+
+on:
+  push:
+    branches:
+      - main
+      - develop
+    paths:
+      - 'scripts/**'
+      - '.github/workflows/tests.yml'
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      test_suite:
+        description: 'Test suite to run'
+        required: true
+        type: choice
+        options:
+          - all
+          - networking
+          - security
+          - autoscaling
+          - workload-identity
+
+env:
+  GCP_PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}
+  GCP_REGION: ${{ secrets.GCP_REGION || 'us-central1' }}
+
+jobs:
+  test-networking:
+    name: Test Networking Features
+    runs-on: ubuntu-latest
+    if: |
+      github.event.inputs.test_suite == 'all' ||
+      github.event.inputs.test_suite == 'networking' ||
+      (github.event_name == 'push' || github.event_name == 'pull_request')
+    permissions:
+      contents: read
+      id-token: write
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.GCP_SA_KEY }}
+
+      - name: Set up Cloud SDK
+        uses: google-github-actions/setup-gcloud@v2
+
+      - name: Set up kubectl
+        uses: azure/setup-kubectl@v3
+
+      - name: Get GKE credentials
+        run: |
+          gcloud container clusters get-credentials \
+            ${{ secrets.GKE_CLUSTER_NAME }} \
+            --region ${{ env.GCP_REGION }} \
+            --project ${{ env.GCP_PROJECT_ID }}
+
+      - name: Run networking tests
+        run: |
+          chmod +x scripts/test-*.sh
+          ./scripts/test-network-policy.sh default
+          ./scripts/test-service-mesh.sh default || true
+
+  test-security:
+    name: Test Security Features
+    runs-on: ubuntu-latest
+    if: |
+      github.event.inputs.test_suite == 'all' ||
+      github.event.inputs.test_suite == 'security' ||
+      (github.event_name == 'push' || github.event_name == 'pull_request')
+    permissions:
+      contents: read
+      id-token: write
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.GCP_SA_KEY }}
+
+      - name: Set up Cloud SDK
+        uses: google-github-actions/setup-gcloud@v2
+
+      - name: Set up kubectl
+        uses: azure/setup-kubectl@v3
+
+      - name: Get GKE credentials
+        run: |
+          gcloud container clusters get-credentials \
+            ${{ secrets.GKE_CLUSTER_NAME }} \
+            --region ${{ env.GCP_REGION }} \
+            --project ${{ env.GCP_PROJECT_ID }}
+
+      - name: Run security tests
+        run: |
+          chmod +x scripts/test-*.sh
+          ./scripts/test-pod-security.sh default
+          ./scripts/test-workload-identity.sh default
+
+  test-autoscaling:
+    name: Test Autoscaling Features
+    runs-on: ubuntu-latest
+    if: |
+      github.event.inputs.test_suite == 'all' ||
+      github.event.inputs.test_suite == 'autoscaling' ||
+      (github.event_name == 'push' || github.event_name == 'pull_request')
+    permissions:
+      contents: read
+      id-token: write
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.GCP_SA_KEY }}
+
+      - name: Set up Cloud SDK
+        uses: google-github-actions/setup-gcloud@v2
+
+      - name: Set up kubectl
+        uses: azure/setup-kubectl@v3
+
+      - name: Get GKE credentials
+        run: |
+          gcloud container clusters get-credentials \
+            ${{ secrets.GKE_CLUSTER_NAME }} \
+            --region ${{ env.GCP_REGION }} \
+            --project ${{ env.GCP_PROJECT_ID }}
+
+      - name: Run autoscaling tests
+        run: |
+          chmod +x scripts/test-*.sh
+          ./scripts/test-hpa.sh default
+          ./scripts/test-vpa.sh default || true
+
+  test-control-plane:
+    name: Test GKE Control Plane
+    runs-on: ubuntu-latest
+    if: |
+      github.event.inputs.test_suite == 'all' ||
+      (github.event_name == 'push' || github.event_name == 'pull_request')
+    permissions:
+      contents: read
+      id-token: write
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.GCP_SA_KEY }}
+
+      - name: Set up Cloud SDK
+        uses: google-github-actions/setup-gcloud@v2
+
+      - name: Set up kubectl
+        uses: azure/setup-kubectl@v3
+
+      - name: Get GKE credentials
+        run: |
+          gcloud container clusters get-credentials \
+            ${{ secrets.GKE_CLUSTER_NAME }} \
+            --region ${{ env.GCP_REGION }} \
+            --project ${{ env.GCP_PROJECT_ID }}
+
+      - name: Test control plane features
+        run: |
+          chmod +x scripts/test-*.sh
+          ./scripts/test-control-plane.sh
+
